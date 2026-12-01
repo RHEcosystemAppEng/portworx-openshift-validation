@@ -21,11 +21,11 @@ In the OpenShift AI dashboard, open the test project and create a disposable wor
 
 Record the workbench name, mounted PVC, StorageClass, before/after checksums, and any permission issue. See [OpenShift AI workbench storage](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_on_projects/configuring-cluster-storage_projects).
 
-## 3. Portworx object access and OpenShift AI connection
+## 3. S3 connection and optional Portworx object access
 
-After Portworx Object Service is enabled in the chosen test environment, provision or import a test bucket and grant access through PXBucketAccess. Record `ACCESSGRANTED` and the generated Secret name. Upload the fixture to the exact object key `portworx-validation/known-passage.md` using an approved S3 client.
+If the chosen environment has an S3-compatible endpoint, upload the fixture to the exact object key `portworx-validation/known-passage.md` using an approved S3 client. Record the backend and whether Portworx manages bucket access. A direct connection to AWS S3 or FlashBlade tests the OpenShift AI Connection API; it does not establish Portworx-managed object access.
 
-Create a separate OpenShift AI S3 connection in the **same namespace** as the workbench, mapping fields from the Portworx-managed Secret as described in [the validation checklist](validation-checklist.md). Do not edit the Portworx-managed Secret or commit credentials. Attach the connection to the workbench through the dashboard. See [Portworx bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets) and [OpenShift AI S3 connections](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_on_projects/using-connections_projects).
+Create an OpenShift AI S3 connection in the **same namespace** as the workbench and attach it through the dashboard. If Portworx Object Service is in scope, provision or import the bucket through it, grant PXBucketAccess, record `ACCESSGRANTED`, and map the generated Secret fields into a separate connection as described in [the validation checklist](validation-checklist.md). Do not edit the Portworx-managed Secret or commit credentials. See [Portworx bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets) and [OpenShift AI S3 connections](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_on_projects/using-connections_projects).
 
 Run [the read-only object check](../scripts/check_s3_object.py) from the connected workbench. The script needs boto3 and the connection variables `AWS_S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optionally `AWS_S3_ENDPOINT` and `AWS_DEFAULT_REGION`. Copy the script and fixture into the workbench without copying credentials into source files. Compute the fixture digest there and pass it with `--expected-sha256`.
 
@@ -33,6 +33,6 @@ The script requires bucket listing and object read permission. It checks that th
 
 ## 4. Continue to RAG and agent checks
 
-The fixture access checks are prerequisites. The end-to-end acceptance test still needs a RAG workload to index the object and retrieve the expected sentence with its source identity. The broader integration test also needs an agent to access the same evidence. Record their actual credential wiring; a generic job might need explicit Secret references.
+The fixture access checks establish storage connectivity. To demonstrate the RAG use case, run a workload that uses a Portworx-backed source or index, then retrieve the expected sentence with its source identity. A direct S3 read alone shows Connection API coverage. The broader integration test can extend this to an agent using the same evidence. Record the actual storage and credential wiring for each workload.
 
 Record observed results and evidence against [the validation checklist](validation-checklist.md).

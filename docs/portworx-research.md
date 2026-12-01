@@ -8,7 +8,9 @@ Primary issue: [RHAIRFE-3269](https://redhat.atlassian.net/browse/RHAIRFE-3269)
 
 The issue asks for a validated, published reference architecture showing how Portworx storage connects to the OpenShift AI data layer for RAG and agentic workloads. Its two acceptance criteria are a clean deployment alongside OpenShift AI with end-to-end data access, and a gap analysis of Connection API coverage.
 
-The broader data partner initiative also calls for a validation report with pass/fail evidence a nd a deployable reference pattern tested with both a RAG application and an agentic workload. This document records **research and a proposed test plan**, not a completed Portworx validation. No Portworx cluster result is claimed here.
+The broader data partner initiative also calls for a validation report with pass/fail evidence and a deployable reference pattern tested with both a RAG application and an agentic workload. This document records **research and a proposed test plan**, not a completed Portworx validation. No Portworx cluster result is claimed here.
+
+The ticket mentions S3-compatible data access but does not identify the object backend or require Portworx Object Service. The CSI path is a Portworx storage test. A direct connection to an external S3 endpoint is a Connection API test unless Portworx manages that access.
 
 ## Initial ai-dev02 inventory (November 25, 2026)
 
@@ -16,23 +18,23 @@ Read-only OpenShift checks found OpenShift 4.21.16 and the OpenShift AI Operator
 
 The OpenShift AI DataScienceCluster was NotReady because AI Gateway had no ready deployment. Its workbench, Ray, and AI pipelines components reported ready; OGX was configured as removed. These are baseline observations made before a Portworx installation, so they are not evidence of a Portworx conflict.
 
-The [Portworx compatibility matrix](https://docs.portworx.com/portworx-enterprise/support-matrix/operator-openshift-upgrade-path) lists OpenShift 4.21.42 for Portworx Enterprise 3.7.2 and Operator 26.5.0 or later. The supported Portworx version for ai-dev02's OpenShift 4.21.16 must be confirmed before deployment. This validation also requires an installed Portworx cluster and confirmation of its license, backing storage, and object backend.
+At the time of this research, the [Portworx compatibility matrix](https://docs.portworx.com/portworx-enterprise/support-matrix/operator-openshift-upgrade-path) listed OpenShift 4.21.42 for Portworx Enterprise 3.7.2 and Operator 26.5.0 or later. The supported Portworx version for ai-dev02's OpenShift 4.21.16 must be confirmed before deployment. This validation also requires a Portworx installation, license, and backing storage. A live S3 test additionally requires an identified object backend.
 
-## Main finding: two storage paths
+## Main finding: CSI storage and S3 access are distinct
 
 **Persistent volumes.** Portworx Enterprise supplies Kubernetes volumes through its CSI driver and StorageClasses. OpenShift AI can attach cluster storage to a workbench. This path uses a StorageClass and PVC; the Connection API is not the interface for attaching a volume. A suitable test is a Portworx-backed workbench PVC, followed by a write, workbench restart, and read. A vector database PVC can be tested separately if it is part of the chosen RAG architecture. [Portworx StorageClass reference](https://docs.portworx.com/portworx-enterprise/reference/storageclass)
 
-**Object data.** Portworx Object Service provisions or imports access to a bucket backed by **AWS S3 or Pure FlashBlade**. Portworx documentation says it does not provide a native object store. The service creates a bucket-access Secret for applications; the application uses the backend endpoint and credentials to access objects. Portworx labels Object Service **Early Access** and says it should not be used in production. [Portworx Object Service](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object) · [Portworx reference architecture](https://docs.portworx.com/ra-portworx-red-hat-openshift-bare-metal.pdf) · [Application bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/application-setup)
+**Object data.** Portworx does not provide a native S3 object store. OpenShift AI can connect directly to a compatible external endpoint. If Portworx Object Service is included, it provisions or imports access to a bucket backed by **AWS S3 or Pure FlashBlade** and supplies a bucket-access Secret to applications. Portworx labels Object Service **Early Access** and says it should not be used in production. [Portworx Object Service](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object) · [Portworx reference architecture](https://docs.portworx.com/ra-portworx-red-hat-openshift-bare-metal.pdf) · [Application bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/application-setup)
 
-These paths can be combined in one example: Portworx CSI backs a workbench or vector database volume, while an S3-compatible backend holds source documents. Portworx Object Service manages bucket access, and OpenShift AI reads those documents through an S3 connection. 
+These paths can be combined if the chosen environment includes Object Service: Portworx CSI backs a workbench or vector database volume, while Object Service manages access to an external bucket used by an OpenShift AI S3 connection. If the workbench connects directly to the external bucket, report that as S3 Connection API coverage rather than Portworx-managed object access.
 
 ## What the OpenShift AI Connection API covers
 
 OpenShift AI 3.5 documents a built-in S3 connection type. Connections are project-scoped Kubernetes Secrets annotated with `opendatahub.io/connection-type-protocol: s3`. The documented consumer types are Notebook/workbench, InferenceService, and LLMInferenceService. AutoRAG's configuration flow can select an S3 connection for input documents. An S3 connection stores the endpoint, bucket, access key, secret key, and optionally region. Creating the Secret alone does not prove the endpoint and credentials work: the Secret webhook is advisory, and failures can appear when the workload runs.  
 
-**Likely coverage:** An existing S3-compatible AWS S3 or FlashBlade endpoint should be representable using the built-in S3 connection type. This is an inference from the documented protocol and fields, not a Portworx compatibility result. A live workbench read and a RAG ingestion test must confirm it.
+**Likely coverage:** An existing S3-compatible AWS S3 or FlashBlade endpoint should be representable using the built-in S3 connection type. This is an inference from the documented protocol and fields, not a Portworx compatibility result. A live workbench read and a RAG ingestion test must confirm it. Direct access to an external endpoint does not establish that Portworx managed the bucket or credentials.
 
-**Credential mapping gap:** A Portworx PXBucketAccess Secret exposes keys including `endpoint`, `bucket-id`, `access-key-id`, `secret-access-key`, and `region`. The OpenShift AI S3 connection schema expects `AWS_S3_ENDPOINT`, `AWS_S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optionally `AWS_DEFAULT_REGION`, plus its protocol annotation. The reference deployment should create a separate OpenShift AI connection Secret by mapping those values, then document how updates or rotation are handled. Editing a Portworx-managed Secret in place should not be the default pattern. [Portworx bucket-access SecretO](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets)
+**Conditional credential mapping:** If Object Service is tested, a Portworx PXBucketAccess Secret exposes keys including `endpoint`, `bucket-id`, `access-key-id`, `secret-access-key`, and `region`. The OpenShift AI S3 connection schema expects `AWS_S3_ENDPOINT`, `AWS_S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optionally `AWS_DEFAULT_REGION`, plus its protocol annotation. The reference deployment would need a separate OpenShift AI connection Secret with mapped values and a documented rotation process. Editing a Portworx-managed Secret in place should not be the default pattern. [Portworx bucket-access Secret](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets)
 
 **Other workload gap:** The Connection API documentation lists specific consumers; it does not establish automatic credential injection into every RAG or agent framework. A custom ingestion job or agent may need an explicit Secret reference and S3 client configuration. The OpenShift AI pipeline server also asks for its own S3 object-storage settings. Test and document each actual consumer instead of treating creation of one connection as end-to-end integration.
 
@@ -42,7 +44,7 @@ Connection Secrets are namespace-scoped. Endpoint reachability, TLS trust, bucke
 
 ### 1. Select and record a supported environment
 
-- Identify the Portworx Enterprise and Operator versions, OpenShift release and patch version, OpenShift AI version, infrastructure type, and object backend.
+- Identify the Portworx Enterprise and Operator versions, OpenShift release and patch version, OpenShift AI version, and infrastructure type. Identify an object backend if the S3 path will be tested.
 - Check the exact combination against Portworx's OpenShift support matrix before installation. 
 - Confirm a Portworx license, suitable worker nodes and storage, a test namespace, and permission to install the Operator and its storage components.
 
@@ -54,24 +56,24 @@ Connection Secrets are namespace-scoped. Endpoint reachability, TLS trust, bucke
 - Attach it to an OpenShift AI workbench, write a test file, restart the workbench, and confirm the same contents and PVC binding.
 - If the reference architecture includes a vector database on Portworx storage, repeat a persistence check for that workload.
 
-**Pass evidence:** StorageClass, PVC and pod details, successful read/write after restart, and application health. [Portworx StorageClass referenceO](https://docs.portworx.com/portworx-enterprise/reference/storageclass)
+**Pass evidence:** StorageClass, PVC and pod details, successful read/write after restart, and application health. [Portworx StorageClass reference](https://docs.portworx.com/portworx-enterprise/reference/storageclass)
 
-### 3. Prove the object data path
+### 3. Check S3 Connection API coverage
 
-- Provision or import a small AWS S3 or FlashBlade test bucket through Portworx Object Service and grant access with PXBucketAccess.
-- Record the generated Secret's key names without recording secret values. Create an OpenShift AI S3 connection in the workload namespace using the mapped values.
-- From an OpenShift AI workbench, list the objects and read one known HTML or Markdown document. Compare its checksum to the uploaded fixture. Test write access only if the intended workload requires it.
+- Identify the S3-compatible backend and record whether access is direct or managed by Portworx Object Service. If no endpoint is available, label the live S3 test untested and document what the API appears to cover from product documentation.
+- If an endpoint is available, create an OpenShift AI S3 connection in the workload namespace. From a connected workbench, list and read a known HTML or Markdown document and compare its checksum with the source. Test write access only if the intended workload requires it.
+- If Object Service is included, separately provision or import a test bucket, grant access with PXBucketAccess, map its generated Secret into an OpenShift AI connection, and repeat the read test. Record its Early Access status.
 
-**Pass evidence:** bucket-access status, redacted connection configuration, successful object listing and read, matching checksum, and any endpoint/TLS/RBAC adjustments. [Portworx bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets) · [OpenShift AI S3 connection](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_on_projects/using-connections_projects)
+**Pass evidence:** redacted connection configuration, object listing and read, matching checksum, endpoint/TLS/RBAC adjustments, and a separate Portworx bucket-access result if Object Service was used. [Portworx bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets) · [OpenShift AI S3 connection](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_on_projects/using-connections_projects)
 
 ### 4. Demonstrate ingestion into AI workloads
 
 - Use a small, identified document set, such as the existing EDGAR HTML and Markdown fixture, so the test has known expected results.
-- Run a RAG workload that reads the bucket, indexes the documents, and retrieves a known passage with source identity. AutoRAG is an option where its pipeline server, OGX, models, and vector database prerequisites are available.
-- For the broader initiative's deployable-artifact criterion, run an agentic workload that reads or retrieves the same source and record the exact connection or Secret wiring it requires.
+- Run a RAG workload that ingests a known document from a Portworx CSI-backed volume, indexes it, and retrieves a passage with source identity. If Object Service was validated, its bucket can be another Portworx-managed input path. A direct external S3 read alone does not establish a Portworx data path. AutoRAG is an option where its prerequisites are available.
+- For the broader initiative's deployable-artifact criterion, extend the test to an agentic workload and record the exact connection or Secret wiring it requires.
 
-**Pass evidence:** source object key and checksum, successful ingestion, indexed record or passage, retrieval result, agent result, and the connection path used by each workload. AutoRAG is a **Technology Preview** feature in OpenShift AI 3.5; label its support status if it is used in customer-facing guidance.
+**Pass evidence:** Portworx-backed source or storage details, source document identity and checksum, successful ingestion, indexed passage, retrieval result, and the path used by each workload. Record the agent result separately if that extension is run. AutoRAG is a **Technology Preview** feature in OpenShift AI 3.5; label its support status if it is used in customer-facing guidance.
 
 ### 5. Publish the gap analysis and reference deployment
 
-Document the version matrix, architecture diagram, Portworx and OpenShift AI configuration, credential mapping, test steps, evidence, limitations, and troubleshooting. Identify which paths use a standard Connection API S3 Secret, which use a PVC, and which require workload-specific wiring.
+Document the version matrix, architecture diagram, Portworx and OpenShift AI configuration, test steps, evidence, limitations, and troubleshooting. Distinguish CSI/PVC access, direct S3 Connection API access, optional Portworx Object Service mapping, and workload-specific wiring. State which paths were tested and which remain documentation-based findings.
