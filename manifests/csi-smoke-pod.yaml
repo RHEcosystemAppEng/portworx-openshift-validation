@@ -1,0 +1,46 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: portworx-csi-smoke
+  labels:
+    app.kubernetes.io/name: portworx-csi-smoke
+spec:
+  restartPolicy: Always
+  terminationGracePeriodSeconds: 5
+  securityContext:
+    runAsNonRoot: true
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: smoke
+      image: registry.access.redhat.com/ubi9/ubi:latest
+      imagePullPolicy: IfNotPresent
+      command:
+        - /bin/sh
+        - -c
+        - sleep 86400
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          cpu: 250m
+          memory: 128Mi
+      volumeMounts:
+        - name: data
+          mountPath: /data
+        - name: fixture
+          mountPath: /fixture
+          readOnly: true
+  volumes:
+    - name: data
+      persistentVolumeClaim:
+        claimName: portworx-csi-smoke
+    - name: fixture
+      configMap:
+        name: portworx-csi-smoke-fixture

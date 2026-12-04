@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: portworx-csi-smoke
+  labels:
+    app.kubernetes.io/name: portworx-csi-smoke
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  # Replace this with a StorageClass whose provisioner is pxd.portworx.com.
+  # The placeholder prevents accidental use of the default AWS EBS class.
+  storageClassName: REPLACE_WITH_PORTWORX_STORAGECLASS

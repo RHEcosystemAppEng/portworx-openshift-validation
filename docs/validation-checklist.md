@@ -8,7 +8,9 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 
 ## 0. Select a supported test environment
 
-- [ ] Identify a cluster intended for a Portworx installation. Record OpenShift version and patch, infrastructure type, node count and storage, OpenShift AI version, and test namespace. The ai-dev02 inventory in [the research note](portworx-research.md) is background, not a Portworx test result.
+- [x] Select a cluster intended for a Portworx installation: ai-dev05. The ai-dev02 inventory in [the research note](portworx-research.md) is background, not a Portworx test result.
+- [ ] Record the selected cluster's OpenShift version and patch, infrastructure type, node count and storage, and OpenShift AI version before installation.
+- [ ] Create and record a disposable test namespace when installation prerequisites are met.
 - [ ] Confirm the **exact** OpenShift, Portworx Enterprise, and Portworx Operator combination against the [Portworx support matrix](https://docs.portworx.com/portworx-enterprise/support-matrix/operator-openshift-upgrade-path). Record the matrix entry or a written support confirmation. Do not infer compatibility from the presence of an Operator catalog entry.
 - [ ] Confirm the Portworx license, suitable nodes and backing storage, installation owner, and cleanup plan for the chosen cluster.
 - [ ] Record OpenShift AI component health **before** installation so pre-existing failures are distinguishable from coexistence problems.
@@ -18,7 +20,7 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 
 **Evidence:** Version inventory, support-matrix reference, baseline component status, storage description, and S3 scope decision.
 
-**Current status:** Pending; Mikhail is checking for a suitable cluster.
+**Current status:** Pending. ai-dev05 is approved. Three dedicated nodes, backing storage, taints, license, exact version support, the test namespace, and recorded pre-install evidence are still pending.
 
 ## 1. Deploy Portworx and check coexistence
 
@@ -40,13 +42,13 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 **Pass signal:** The workbench reads the same bytes after restart, with the PVC still bound; any vector database test retains indexed data.  
 **Evidence:** StorageClass provisioner, PVC and pod status, checksum before/after, restart result, and database result if applicable.  
 **Connection API classification:** A PVC is attached through Kubernetes storage objects; this path does not use an S3 connection.  
-**Current status:** Pending.
+**Current status:** Pending. The [generic CSI smoke manifests](../manifests/csi-smoke-pvc.yaml.example) are prepared. A generic pod result alone does not complete the OpenShift AI workload test.
 
 ## 3. Assess S3 Connection API coverage
 
 - [ ] Identify the S3-compatible endpoint and record whether Portworx Object Service manages access to it. A direct AWS S3 or FlashBlade connection is Connection API evidence, not evidence of Portworx-managed object access.
 - [ ] If an endpoint is available, create an OpenShift AI S3 connection in the workbench namespace. List and read a known fixture from the connected workbench; compare its SHA-256 checksum with the source. Record endpoint reachability, TLS/CA settings, namespace permissions, and failures. Creating the Secret alone is not a pass.
-- [ ] If Object Service is in scope, separately provision or import a test bucket and create PXBucketAccess. Record its readiness and generated Secret **key names only**. Map `endpoint` to `AWS_S3_ENDPOINT`, `bucket-id` to `AWS_S3_BUCKET`, `access-key-id` to `AWS_ACCESS_KEY_ID`, `secret-access-key` to `AWS_SECRET_ACCESS_KEY`, and `region` to `AWS_DEFAULT_REGION` where required. Use a separate OpenShift AI connection Secret and document rotation; do not edit the Portworx-managed Secret in place. Repeat the object read through that connection. See [Portworx bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets) and [OpenShift AI connections](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_on_projects/using-connections_projects).
+- [ ] If Object Service is in scope, separately provision or import a test bucket and create PXBucketAccess. Record its readiness and generated Secret **key names only**. Map `endpoint` to `AWS_S3_ENDPOINT`, `bucket-id` to `AWS_S3_BUCKET`, `access-key-id` to `AWS_ACCESS_KEY_ID`, `secret-access-key` to `AWS_SECRET_ACCESS_KEY`, and `region` to `AWS_DEFAULT_REGION` where required. Use a separate OpenShift AI connection Secret and document rotation; do not edit the Portworx-managed Secret in place. Repeat the object read through that connection. See [Portworx bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets) and [OpenShift AI 3.4 connections](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.4/html/working_on_projects/using-connections_projects).
 - [ ] If no endpoint is available, record a documentation-based coverage assessment and mark the live S3 check Deferred.
 
 **Pass signal:** An OpenShift AI workload reads the expected object with matching bytes. Mark the Portworx Object Service result separately if that path was tested.

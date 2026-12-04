@@ -10,9 +10,9 @@ The issue asks for a validated, published reference architecture showing how Por
 
 The broader data partner initiative also calls for a validation report with pass/fail evidence and a deployable reference pattern tested with both a RAG application and an agentic workload. This document records **research and a proposed test plan**, not a completed Portworx validation. No Portworx cluster result is claimed here.
 
-The ticket mentions S3-compatible data access but does not identify the object backend or require Portworx Object Service. The CSI path is a Portworx storage test. A direct connection to an external S3 endpoint is a Connection API test unless Portworx manages that access.
+The ticket mentions S3-compatible data access but does not identify the object backend or require Portworx Object Service. The CSI path is a Portworx storage test. A direct connection to an external S3 endpoint is a Connection API test unless Portworx manages that access. ai-dev05 is the selected initial test cluster. No Portworx test has run there yet.
 
-## Initial ai-dev02 inventory (November 25, 2026)
+## Earlier ai-dev02 inventory (November 25, 2026)
 
 Read-only OpenShift checks found OpenShift 4.21.16 and the OpenShift AI Operator 3.5.2. The only StorageClasses were gp2-csi and gp3-csi, both provisioned by AWS EBS. No Portworx namespace, installed Operator, or Portworx CRDs were found. The certified Operator catalog offered portworx-certified, stable channel, with Portworx Operator 26.5.0.
 
@@ -30,7 +30,7 @@ These paths can be combined if the chosen environment includes Object Service: P
 
 ## What the OpenShift AI Connection API covers
 
-OpenShift AI 3.5 documents a built-in S3 connection type. Connections are project-scoped Kubernetes Secrets annotated with `opendatahub.io/connection-type-protocol: s3`. The documented consumer types are Notebook/workbench, InferenceService, and LLMInferenceService. AutoRAG's configuration flow can select an S3 connection for input documents. An S3 connection stores the endpoint, bucket, access key, secret key, and optionally region. Creating the Secret alone does not prove the endpoint and credentials work: the Secret webhook is advisory, and failures can appear when the workload runs.  
+OpenShift AI [3.4 documents a built-in S3 connection type](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.4/html/working_on_projects/using-connections_projects), matching the selected ai-dev05 cluster's installed version. Connections are project-scoped Kubernetes Secrets annotated with `opendatahub.io/connection-type-protocol: s3`. The documented consumer types include workbenches, InferenceService, and LLMInferenceService. An S3 connection stores the endpoint, bucket, access key, secret key, and optionally region.
 
 **Likely coverage:** An existing S3-compatible AWS S3 or FlashBlade endpoint should be representable using the built-in S3 connection type. This is an inference from the documented protocol and fields, not a Portworx compatibility result. A live workbench read and a RAG ingestion test must confirm it. Direct access to an external endpoint does not establish that Portworx managed the bucket or credentials.
 
@@ -64,12 +64,12 @@ Connection Secrets are namespace-scoped. Endpoint reachability, TLS trust, bucke
 - If an endpoint is available, create an OpenShift AI S3 connection in the workload namespace. From a connected workbench, list and read a known HTML or Markdown document and compare its checksum with the source. Test write access only if the intended workload requires it.
 - If Object Service is included, separately provision or import a test bucket, grant access with PXBucketAccess, map its generated Secret into an OpenShift AI connection, and repeat the read test. Record its Early Access status.
 
-**Pass evidence:** redacted connection configuration, object listing and read, matching checksum, endpoint/TLS/RBAC adjustments, and a separate Portworx bucket-access result if Object Service was used. [Portworx bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets) · [OpenShift AI S3 connection](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_on_projects/using-connections_projects)
+**Pass evidence:** redacted connection configuration, object listing and read, matching checksum, endpoint/TLS/RBAC adjustments, and a separate Portworx bucket-access result if Object Service was used. [Portworx bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets)
 
 ### 4. Demonstrate ingestion into AI workloads
 
 - Use a small, identified document set, such as the existing EDGAR HTML and Markdown fixture, so the test has known expected results.
-- Run a RAG workload that ingests a known document from a Portworx CSI-backed volume, indexes it, and retrieves a passage with source identity. If Object Service was validated, its bucket can be another Portworx-managed input path. A direct external S3 read alone does not establish a Portworx data path. AutoRAG is an option where its prerequisites are available.
+- Run a RAG workload that ingests a known document from a Portworx CSI-backed volume, indexes it, and retrieves a passage with source identity. If Object Service was validated, its bucket can be another Portworx-managed input path. A direct external S3 read alone does not establish a Portworx data path. AutoRAG is an option where its prerequisites are available; it is not part of the current ai-dev05 setup.
 - For the broader initiative's deployable-artifact criterion, extend the test to an agentic workload and record the exact connection or Secret wiring it requires.
 
 **Pass evidence:** Portworx-backed source or storage details, source document identity and checksum, successful ingestion, indexed passage, retrieval result, and the path used by each workload. Record the agent result separately if that extension is run. AutoRAG is a **Technology Preview** feature in OpenShift AI 3.5; label its support status if it is used in customer-facing guidance.

@@ -4,11 +4,11 @@ This repository tracks [RHAIRFE-3269](https://redhat.atlassian.net/browse/RHAIRF
 
 ## Status
 
-Research and environment discovery are in progress. No Portworx deployment or end-to-end data access test has been completed yet. 
+ai-dev05 is selected for initial testing, and three dedicated Portworx nodes are pending. No Portworx deployment or end-to-end data access test has been completed yet.
 
 See the [research and validation outline](docs/portworx-research.md) for product findings, source links, a proposed test plan, and open decisions.
 
-The [validation checklist](docs/validation-checklist.md) defines pass signals. The [smoke-test runbook](docs/smoke-test-runbook.md) describes the CSI and object access checks and links the synthetic fixture and object-read script. These files are preparation; they do not claim a completed Portworx test.
+The [validation checklist](docs/validation-checklist.md) defines pass signals. The [smoke-test runbook](docs/smoke-test-runbook.md) describes the CSI and object access checks and links the synthetic fixture, CSI manifests, and object-read script. These files are preparation; they do not claim a completed Portworx test.
 
 ## Validation scope
 
