@@ -1,7 +1,7 @@
 # Portworx on OpenShift AI validation checklist
 
 Issue: [RHAIRFE-3269](https://redhat.atlassian.net/browse/RHAIRFE-3269)  
-Status: **Planned. No Portworx deployment or end-to-end test has run.**  
+Status: **In progress. Portworx is installed and a generic CSI volume test passed; OpenShift AI workload and object access tests remain open.**
 Scope: Validate Portworx Enterprise CSI storage in an OpenShift AI workload, assess S3 Connection API coverage, and demonstrate a Portworx-backed RAG data path. Test Portworx Object Service if the chosen S3 scenario includes it; extend to an agentic workload for the broader initiative.
 
 Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for each gate. Record the cluster, date, versions, expected result, observed result, and evidence location before changing a status. Keep credentials and full Secret contents out of evidence.
@@ -10,7 +10,7 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 
 - [x] Select a cluster intended for a Portworx installation: ai-dev05. The ai-dev02 inventory in [the research note](portworx-research.md) is background, not a Portworx test result.
 - [ ] Record the selected cluster's OpenShift version and patch, infrastructure type, node count and storage, and OpenShift AI version before installation.
-- [ ] Create and record a disposable test namespace when installation prerequisites are met.
+- [x] Create and record a disposable test namespace when installation prerequisites are met: `portworx-validation`.
 - [ ] Confirm the **exact** OpenShift, Portworx Enterprise, and Portworx Operator combination against the [Portworx support matrix](https://docs.portworx.com/portworx-enterprise/support-matrix/operator-openshift-upgrade-path). Record the matrix entry or a written support confirmation. Do not infer compatibility from the presence of an Operator catalog entry.
 - [ ] Confirm the Portworx license, suitable nodes and backing storage, installation owner, and cleanup plan for the chosen cluster.
 - [ ] Record OpenShift AI component health **before** installation so pre-existing failures are distinguishable from coexistence problems.
@@ -20,20 +20,21 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 
 **Evidence:** Version inventory, support-matrix reference, baseline component status, storage description, and S3 scope decision.
 
-**Current status:** Pending. ai-dev05 is approved. Three dedicated nodes, backing storage, taints, license, exact version support, the test namespace, and recorded pre-install evidence are still pending.
+**Current status:** Partial. ai-dev05 now has three dedicated Portworx storage nodes, AWS gp3 backing devices, a trial license, and a disposable test namespace. The post-install versions and capacity are recorded in [the CSI smoke evidence](ai-dev05-csi-smoke-2026-12-10.md). Exact support-matrix compatibility, a pre-install OpenShift AI baseline, and a cleanup plan still need confirmation.
 
 ## 1. Deploy Portworx and check coexistence
 
-- [ ] Install the selected Portworx Operator and Enterprise version on the test cluster using the supported procedure.
-- [ ] Verify Operator, storage components, and cluster health; record any warnings or failed pods.
+- [ ] Confirm the Portworx Operator and Enterprise installation follows a supported procedure for this exact version combination. Mikhail installed the cluster; exact support-matrix compatibility is still being checked.
+- [x] Verify Operator, storage components, and cluster health; record any warnings or failed pods. The StorageCluster reported Running with three Online storage nodes.
 - [ ] Compare OpenShift AI components with the baseline from gate 0. Investigate any new failure before declaring coexistence.
 
 **Pass signal:** Portworx is healthy, and the OpenShift AI components used by this test remain usable.  
 **Evidence:** Redacted installation configuration, Operator and storage health, OpenShift AI health before/after, and any corrective steps.  
-**Current status:** Pending.
+**Current status:** Partial. Portworx is healthy, and `default-dsc` is currently Ready. A pre-install OpenShift AI baseline was not recorded, so a before/after coexistence result cannot yet be claimed. See [the CSI smoke evidence](ai-dev05-csi-smoke-2026-12-10.md).
 
 ## 2. Validate the CSI volume path
 
+- [x] Provision a disposable Portworx CSI PVC in a generic pod, write a known fixture with an allowed `fsGroup`, and verify its checksum after pod replacement. See [the CSI smoke evidence](ai-dev05-csi-smoke-2026-12-10.md).
 - [ ] Identify a Portworx CSI StorageClass. In OpenShift AI, create **disposable** cluster storage with that class and attach it to a workbench. Confirm the resulting PVC binds to a Portworx-provisioned volume.
 - [ ] Write a known file on the workbench mount and record its SHA-256 checksum.
 - [ ] Restart the workbench, remount the same PVC, and confirm the file and checksum match.
@@ -42,7 +43,7 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 **Pass signal:** The workbench reads the same bytes after restart, with the PVC still bound; any vector database test retains indexed data.  
 **Evidence:** StorageClass provisioner, PVC and pod status, checksum before/after, restart result, and database result if applicable.  
 **Connection API classification:** A PVC is attached through Kubernetes storage objects; this path does not use an S3 connection.  
-**Current status:** Pending. The [generic CSI smoke manifests](../manifests/csi-smoke-pvc.yaml.example) are prepared. A generic pod result alone does not complete the OpenShift AI workload test.
+**Current status:** Partial. Generic CSI provisioning and persistence passed; OpenShift AI Workbenches are currently configured as Removed, so the workbench test has not run. A generic pod result alone does not complete the OpenShift AI workload test.
 
 ## 3. Assess S3 Connection API coverage
 

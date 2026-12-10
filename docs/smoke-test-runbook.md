@@ -9,7 +9,7 @@ This kit prepares checks for the CSI volume and S3 object paths in [the validati
 
 ## 1. CSI volume smoke check
 
-After Portworx is installed and healthy, select one of its CSI StorageClasses and verify its provisioner is `pxd.portworx.com`. The [PVC template](../manifests/csi-smoke-pvc.yaml.example) has an explicit placeholder; do not let it use the default AWS EBS class. The [pod manifest](../manifests/csi-smoke-pod.yaml) mounts both that PVC and the known fixture ConfigMap. It uses OpenShift's assigned UID and does not require a privileged SCC.
+After Portworx is installed and healthy, select one of its CSI StorageClasses and verify its provisioner is `pxd.portworx.com`. The [PVC template](../manifests/csi-smoke-pvc.yaml.example) has an explicit placeholder; do not let it use the default AWS EBS class. The [pod manifest](../manifests/csi-smoke-pod.yaml) mounts both that PVC and the known fixture ConfigMap. Render the pod with the test namespace's allowed `fsGroup` before applying it: the new Portworx volume may be owned by root and otherwise deny writes from OpenShift's assigned UID. Record the SCC that admits the pod.
 
 From the repository root, in the ai-dev05 context:
 
@@ -23,13 +23,22 @@ oc get namespace "$PWX_TEST_NAMESPACE" >/dev/null 2>&1 || oc new-project "$PWX_T
 sed "s/REPLACE_WITH_PORTWORX_STORAGECLASS/$PWX_STORAGE_CLASS/" \
   manifests/csi-smoke-pvc.yaml.example > /tmp/portworx-csi-smoke-pvc.yaml
 
+PWX_FS_GROUP=$(oc get namespace "$PWX_TEST_NAMESPACE" \
+  -o jsonpath='{.metadata.annotations.openshift\.io/sa\.scc\.supplemental-groups}' | \
+  cut -d/ -f1)
+test -n "$PWX_FS_GROUP"
+awk -v group="$PWX_FS_GROUP" '
+  { print }
+  /runAsNonRoot: true/ { print "    fsGroup: " group }
+' manifests/csi-smoke-pod.yaml > /tmp/portworx-csi-smoke-pod.yaml
+
 oc create configmap portworx-csi-smoke-fixture \
   --from-file=known-passage.md=fixtures/known-passage.md \
   -n "$PWX_TEST_NAMESPACE" --dry-run=client -o yaml | \
   oc apply -n "$PWX_TEST_NAMESPACE" -f -
 
 oc apply -n "$PWX_TEST_NAMESPACE" -f /tmp/portworx-csi-smoke-pvc.yaml
-oc apply -n "$PWX_TEST_NAMESPACE" -f manifests/csi-smoke-pod.yaml
+oc apply -n "$PWX_TEST_NAMESPACE" -f /tmp/portworx-csi-smoke-pod.yaml
 oc wait -n "$PWX_TEST_NAMESPACE" --for=condition=Ready \
   pod/portworx-csi-smoke --timeout=5m
 
@@ -51,7 +60,7 @@ Remount the same PVC in a new pod and compare again:
 
 ```bash
 oc delete pod portworx-csi-smoke -n "$PWX_TEST_NAMESPACE"
-oc apply -n "$PWX_TEST_NAMESPACE" -f manifests/csi-smoke-pod.yaml
+oc apply -n "$PWX_TEST_NAMESPACE" -f /tmp/portworx-csi-smoke-pod.yaml
 oc wait -n "$PWX_TEST_NAMESPACE" --for=condition=Ready \
   pod/portworx-csi-smoke --timeout=5m
 oc get pod portworx-csi-smoke -n "$PWX_TEST_NAMESPACE" \
@@ -68,7 +77,7 @@ After recording evidence, delete the disposable resources. Check the StorageClas
 
 ```bash
 oc get storageclass "$PWX_STORAGE_CLASS" -o jsonpath='{.reclaimPolicy}{"\n"}'
-oc delete -n "$PWX_TEST_NAMESPACE" -f manifests/csi-smoke-pod.yaml
+oc delete -n "$PWX_TEST_NAMESPACE" -f /tmp/portworx-csi-smoke-pod.yaml
 oc delete -n "$PWX_TEST_NAMESPACE" -f /tmp/portworx-csi-smoke-pvc.yaml
 oc delete configmap portworx-csi-smoke-fixture -n "$PWX_TEST_NAMESPACE"
 ```
