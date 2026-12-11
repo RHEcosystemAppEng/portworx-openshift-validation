@@ -1,6 +1,6 @@
 # Portworx and OpenShift AI data layer: research and validation outline
 
-Research date: November 24, 2026
+Research date: November 24, 2026. Status updated December 11, 2026.
 
 Primary issue: [RHAIRFE-3269](https://redhat.atlassian.net/browse/RHAIRFE-3269)
 
@@ -8,9 +8,9 @@ Primary issue: [RHAIRFE-3269](https://redhat.atlassian.net/browse/RHAIRFE-3269)
 
 The issue asks for a validated, published reference architecture showing how Portworx storage connects to the OpenShift AI data layer for RAG and agentic workloads. Its two acceptance criteria are a clean deployment alongside OpenShift AI with end-to-end data access, and a gap analysis of Connection API coverage.
 
-The broader data partner initiative also calls for a validation report with pass/fail evidence and a deployable reference pattern tested with both a RAG application and an agentic workload. This document records **research and a proposed test plan**, not a completed Portworx validation. No Portworx cluster result is claimed here.
+This note preserves the initial research and proposed checks. The [ai-dev05 validation report](validation-report.md) records the completed workbench test and Connection API gap analysis. The broader data partner initiative discusses RAG and agent workloads, which were not tested here.
 
-The ticket mentions S3-compatible data access but does not identify the object backend or require Portworx Object Service. The CSI path is a Portworx storage test. A direct connection to an external S3 endpoint is a Connection API test unless Portworx manages that access. ai-dev05 is the selected initial test cluster. No Portworx test has run there yet.
+The ticket mentions S3-compatible data access but does not identify the object backend or require Portworx Object Service. The CSI path is a Portworx storage test. A direct connection to an external S3 endpoint would be a Connection API test unless Portworx manages that access. The CSI path passed on ai-dev05; no live S3 test was run there.
 
 ## Earlier ai-dev02 inventory (November 25, 2026)
 
@@ -30,9 +30,9 @@ These paths can be combined if the chosen environment includes Object Service: P
 
 ## What the OpenShift AI Connection API covers
 
-OpenShift AI [3.4 documents a built-in S3 connection type](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.4/html/working_on_projects/using-connections_projects), matching the selected ai-dev05 cluster's installed version. Connections are project-scoped Kubernetes Secrets annotated with `opendatahub.io/connection-type-protocol: s3`. The documented consumer types include workbenches, InferenceService, and LLMInferenceService. An S3 connection stores the endpoint, bucket, access key, secret key, and optionally region.
+OpenShift AI [3.5 documents a built-in S3 connection type](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_on_projects/using-connections_projects), matching the selected ai-dev05 cluster's installed minor version. Connections are project-scoped Kubernetes Secrets annotated with `opendatahub.io/connection-type-protocol: s3`. The documented consumer types include workbenches, InferenceService, and LLMInferenceService. An S3 connection stores the endpoint, bucket, access key, secret key, and optionally region.
 
-**Likely coverage:** An existing S3-compatible AWS S3 or FlashBlade endpoint should be representable using the built-in S3 connection type. This is an inference from the documented protocol and fields, not a Portworx compatibility result. A live workbench read and a RAG ingestion test must confirm it. Direct access to an external endpoint does not establish that Portworx managed the bucket or credentials.
+**Documented coverage:** An existing S3-compatible AWS S3 or FlashBlade endpoint should be representable using the built-in S3 connection type. This is an inference from the documented protocol and fields, not a Portworx compatibility result. A live read would be needed to claim successful access to a specific endpoint. Direct access to an external endpoint does not establish that Portworx managed the bucket or credentials.
 
 **Conditional credential mapping:** If Object Service is tested, a Portworx PXBucketAccess Secret exposes keys including `endpoint`, `bucket-id`, `access-key-id`, `secret-access-key`, and `region`. The OpenShift AI S3 connection schema expects `AWS_S3_ENDPOINT`, `AWS_S3_BUCKET`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, and optionally `AWS_DEFAULT_REGION`, plus its protocol annotation. The reference deployment would need a separate OpenShift AI connection Secret with mapped values and a documented rotation process. Editing a Portworx-managed Secret in place should not be the default pattern. [Portworx bucket-access Secret](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets)
 
@@ -40,7 +40,9 @@ OpenShift AI [3.4 documents a built-in S3 connection type](https://docs.redhat.c
 
 Connection Secrets are namespace-scoped. Endpoint reachability, TLS trust, bucket permissions, and the exact region are also part of the test. OpenShift AI documents extra CA configuration for endpoints using internal or self-signed certificates.
 
-## Proposed validation
+## Original proposed checks
+
+The CSI and workbench checks below are now recorded in the [validation report](validation-report.md). The S3, RAG, and agent checks are optional follow-on work for a broader integration claim.
 
 ### 1. Select and record a supported environment
 

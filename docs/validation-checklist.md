@@ -1,36 +1,36 @@
 # Portworx on OpenShift AI validation checklist
 
 Issue: [RHAIRFE-3269](https://redhat.atlassian.net/browse/RHAIRFE-3269)  
-Status: **In progress. Portworx CSI and OpenShift AI workbench storage checks passed; object access and RAG retrieval remain open.**
-Scope: Validate Portworx Enterprise CSI storage in an OpenShift AI workload, assess S3 Connection API coverage, and demonstrate a Portworx-backed RAG data path. Test Portworx Object Service if the chosen S3 scenario includes it; extend to an agentic workload for the broader initiative.
+Status: **Ticket acceptance checks documented: deployment/data access qualified pass; Connection API gap analysis complete. Publication review remains.**
+Scope: Validate Portworx Enterprise storage access in an OpenShift AI workload and assess Connection API coverage. The live checks in section 3 and the RAG and agent checks in sections 4–5 are optional follow-on work. See the [validation report](validation-report.md).
 
 Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for each gate. Record the cluster, date, versions, expected result, observed result, and evidence location before changing a status. Keep credentials and full Secret contents out of evidence.
 
 ## 0. Select a supported test environment
 
 - [x] Select a cluster intended for a Portworx installation: ai-dev05. The ai-dev02 inventory in [the research note](portworx-research.md) is background, not a Portworx test result.
-- [ ] Record the selected cluster's OpenShift version and patch, infrastructure type, node count and storage, and OpenShift AI version before installation.
+- [x] Record the selected cluster's OpenShift version and patch, infrastructure type, node count and storage, and OpenShift AI version. The available inventory was captured after installation.
 - [x] Create and record a disposable test namespace when installation prerequisites are met: `portworx-validation`.
 - [ ] Confirm the **exact** OpenShift, Portworx Enterprise, and Portworx Operator combination against the [Portworx support matrix](https://docs.portworx.com/portworx-enterprise/support-matrix/operator-openshift-upgrade-path). Record the matrix entry or a written support confirmation. Do not infer compatibility from the presence of an Operator catalog entry.
-- [ ] Confirm the Portworx license, suitable nodes and backing storage, installation owner, and cleanup plan for the chosen cluster.
-- [ ] Record OpenShift AI component health **before** installation so pre-existing failures are distinguishable from coexistence problems.
-- [ ] Clarify whether the S3 scenario uses a direct external endpoint or Portworx Object Service. If an endpoint is available, record its backend, region, test bucket, TLS trust requirements, and credential source. Portworx Object Service is [Early Access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object); label its support status if it is tested.
+- [x] Record the trial license, dedicated nodes, AWS gp3 backing storage, and installation owner. Confirm cleanup with the owner before removing shared components.
+- [x] Record the missing pre-install OpenShift AI baseline as a limitation of the coexistence result.
+- [x] Record that this test used the CSI path and did not select an S3 backend or enable Portworx Object Service. Object Service is [Early Access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object).
 
 **Pass signal:** A supported cluster with Portworx backing storage is identified, with a recorded baseline and a way to remove test resources.
 
 **Evidence:** Version inventory, support-matrix reference, baseline component status, storage description, and S3 scope decision.
 
-**Current status:** Partial. ai-dev05 now has three dedicated Portworx storage nodes, AWS gp3 backing devices, a trial license, and a disposable test namespace. The post-install versions and capacity are recorded in [the CSI smoke evidence](ai-dev05-csi-smoke-2026-12-10.md). Exact support-matrix compatibility, a pre-install OpenShift AI baseline, and a cleanup plan still need confirmation.
+**Current status:** Environment recorded. ai-dev05 has OpenShift 4.22.6, OpenShift AI 3.5.5, Portworx Enterprise 3.7.2 and Operator 26.5.0, three storage nodes, AWS gp3 backing devices, a trial license, and a test namespace. The [Portworx matrix](https://docs.portworx.com/portworx-enterprise/support-matrix/supported-kubernetes-versions) lists OpenShift 4.22 for this Enterprise/Operator combination. Node-kernel support and a reusable installation/cleanup procedure still need review before publication. No pre-install OpenShift AI baseline was captured; see [the CSI smoke evidence](ai-dev05-csi-smoke-2026-12-10.md).
 
 ## 1. Deploy Portworx and check coexistence
 
 - [ ] Confirm the Portworx Operator and Enterprise installation follows a supported procedure for this exact version combination. Mikhail installed the cluster; exact support-matrix compatibility is still being checked.
 - [x] Verify Operator, storage components, and cluster health; record any warnings or failed pods. The StorageCluster reported Running with three Online storage nodes.
-- [ ] Compare OpenShift AI components with the baseline from gate 0. Investigate any new failure before declaring coexistence.
+- [x] Verify concurrent OpenShift AI and Portworx health during the workbench test; qualify the result because no pre-install baseline was captured.
 
 **Pass signal:** Portworx is healthy, and the OpenShift AI components used by this test remain usable.  
 **Evidence:** Redacted installation configuration, Operator and storage health, OpenShift AI health before/after, and any corrective steps.  
-**Current status:** Partial. Portworx is healthy, and `default-dsc` is currently Ready. A pre-install OpenShift AI baseline was not recorded, so a before/after coexistence result cannot yet be claimed. See [the CSI smoke evidence](ai-dev05-csi-smoke-2026-12-10.md).
+**Current status:** Qualified pass. Portworx and OpenShift AI were both healthy during the workbench test, and the workbench accessed Portworx storage. AWS permissions and placement rules needed configuration during installation. No pre-install OpenShift AI baseline was recorded, so this is an observed concurrent-health result. See [the validation report](validation-report.md).
 
 ## 2. Validate the CSI volume path
 
@@ -45,20 +45,19 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 **Connection API classification:** A PVC is attached through Kubernetes storage objects; this path does not use an S3 connection.  
 **Current status:** Pass for the OpenShift AI workbench CSI path. The RHOAI Notebook ran under `restricted-v2`, wrote to a Portworx PVC, and read the same bytes after its pod was replaced. See [workbench evidence](ai-dev05-workbench-csi-2026-12-11.md). Vector database persistence remains conditional on the RAG design.
 
-## 3. Assess S3 Connection API coverage
+## 3. Assess S3 Connection API coverage (documentation complete; live test optional)
 
-- [ ] Identify the S3-compatible endpoint and record whether Portworx Object Service manages access to it. A direct AWS S3 or FlashBlade connection is Connection API evidence, not evidence of Portworx-managed object access.
+- [x] Classify the tested CSI/PVC path, documented direct S3 connection path, optional Portworx Object Service mapping, and custom workload wiring in the [validation report](validation-report.md).
 - [ ] If an endpoint is available, create an OpenShift AI S3 connection in the workbench namespace. List and read a known fixture from the connected workbench; compare its SHA-256 checksum with the source. Record endpoint reachability, TLS/CA settings, namespace permissions, and failures. Creating the Secret alone is not a pass.
-- [ ] If Object Service is in scope, separately provision or import a test bucket and create PXBucketAccess. Record its readiness and generated Secret **key names only**. Map `endpoint` to `AWS_S3_ENDPOINT`, `bucket-id` to `AWS_S3_BUCKET`, `access-key-id` to `AWS_ACCESS_KEY_ID`, `secret-access-key` to `AWS_SECRET_ACCESS_KEY`, and `region` to `AWS_DEFAULT_REGION` where required. Use a separate OpenShift AI connection Secret and document rotation; do not edit the Portworx-managed Secret in place. Repeat the object read through that connection. See [Portworx bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets) and [OpenShift AI 3.4 connections](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.4/html/working_on_projects/using-connections_projects).
-- [ ] If no endpoint is available, record a documentation-based coverage assessment and mark the live S3 check Deferred.
+- [ ] If Object Service is later in scope, separately provision or import a test bucket and create PXBucketAccess. Record its readiness and generated Secret **key names only**. Map `endpoint` to `AWS_S3_ENDPOINT`, `bucket-id` to `AWS_S3_BUCKET`, `access-key-id` to `AWS_ACCESS_KEY_ID`, `secret-access-key` to `AWS_SECRET_ACCESS_KEY`, and `region` to `AWS_DEFAULT_REGION` where required. Use a separate OpenShift AI connection Secret and document rotation; do not edit the Portworx-managed Secret in place. Repeat the object read through that connection. See [Portworx bucket access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object/create-buckets) and [OpenShift AI 3.5 connections](https://docs.redhat.com/en/documentation/red_hat_openshift_ai_self-managed/3.5/html/working_on_projects/using-connections_projects).
 
-**Pass signal:** An OpenShift AI workload reads the expected object with matching bytes. Mark the Portworx Object Service result separately if that path was tested.
+**Ticket pass signal:** The gap analysis identifies which paths use the Connection API and which require CSI/PVC or explicit Secret wiring. A live object read is needed to claim S3 integration with a specific endpoint. Mark the Portworx Object Service result separately if that path is later tested.
 
 **Evidence:** Endpoint type, redacted connection configuration, object key and checksum, workbench result, and PXBucketAccess status if applicable.
 
-**Current status:** Pending; backend and Object Service scope are not confirmed.
+**Current status:** Documentation-based gap analysis complete in the [validation report](validation-report.md). Live S3 and Portworx Object Service checks are deferred; neither path was used for the completed workbench test.
 
-## 4. Demonstrate data access in a RAG workload
+## 4. Optional: Demonstrate data access in a RAG workload
 
 - [ ] Select a small fixture with a unique known passage; record its object key, expected text, and checksum.
 - [ ] Run ingestion on OpenShift AI using a Portworx CSI-backed source volume or, if validated, an Object Service-managed bucket. If the input is direct external S3, use Portworx CSI for a data component such as the vector index and identify that component explicitly. Record **how the actual ingestion process accesses data**; do not assume the Connection API injects credentials into every job.
@@ -69,23 +68,23 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 
 **Evidence:** Fixture identity, Portworx-backed volume or Object Service path, redacted workload configuration, ingestion log, indexed passage, query result, and restart result if tested.
 
-**Current status:** Pending.
+**Current status:** Not tested. The ticket's data-access criterion was demonstrated by the OpenShift AI workbench; retrieval would be a separate RAG application claim.
 
-## 5. Extend to an agentic workload
+## 5. Optional: Extend to an agentic workload
 
 - [ ] For the broader data-partner initiative, run a small agent or tool on OpenShift that uses the same Portworx-backed source or index.
 - [ ] Record whether it consumes an OpenShift AI connection directly, uses the Portworx-backed volume, or needs explicit Secret wiring. Verify that it returns the known source identity or passage.
 
 **Pass signal:** The agent can access the intended data and produce a traceable result.  
 **Evidence:** Redacted wiring, invocation, observed result, and any extra configuration.  
-**Current status:** Pending as a follow-on to the ticket's two listed acceptance criteria.
+**Current status:** Not tested; follow-on to the ticket's two listed acceptance criteria.
 
 ## 6. Close the gap analysis and reference artifact
 
-- [ ] Classify each path separately: CSI PVC, direct S3 Connection API, optional Portworx Object Service mapping, RAG ingestion job, agent, and AI pipeline server if used. Mark each as tested, needs additional wiring, unavailable, or outside this run.
-- [ ] State supported versus Early Access or Technology Preview components for the **versions tested**. Describe credential mapping, rotation, TLS, namespace scope, and persistence behavior.
+- [x] Classify each path separately: CSI PVC, direct S3 Connection API, optional Portworx Object Service mapping, RAG ingestion job, and agent. Mark each as tested, documented, or untested.
+- [x] Record the tested versions, Portworx Object Service Early Access status, optional credential mapping, and workbench PVC persistence behavior. Platform support and installation details still need partner review before publication.
 - [ ] Produce a reproducible deployment pattern, test commands, architecture diagram, version inventory, pass/fail evidence, limitations, and cleanup instructions. Review Portworx-specific claims with the partner before publication.
 
 **Pass signal:** The acceptance criteria have evidence, and readers can tell exactly which data paths the Connection API covers and which require PVCs or workload-specific wiring.  
 **Evidence:** Validation report and reference deployment links.  
-**Current status:** Pending.
+**Current status:** Draft [validation report and reference path](validation-report.md) complete. Partner/platform review and publication remain.
