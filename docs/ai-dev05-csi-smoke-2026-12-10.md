@@ -1,5 +1,7 @@
 # ai-dev05 Portworx CSI smoke evidence, December 10, 2026
 
+Follow-up: Workbenches were enabled and the OpenShift AI workbench storage check passed on December 11. See [the workbench evidence](ai-dev05-workbench-csi-2026-12-11.md). The observations below describe the December 10 state.
+
 ## Environment observed
 
 - OpenShift: 4.22.6.

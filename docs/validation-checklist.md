@@ -1,7 +1,7 @@
 # Portworx on OpenShift AI validation checklist
 
 Issue: [RHAIRFE-3269](https://redhat.atlassian.net/browse/RHAIRFE-3269)  
-Status: **In progress. Portworx is installed and a generic CSI volume test passed; OpenShift AI workload and object access tests remain open.**
+Status: **In progress. Portworx CSI and OpenShift AI workbench storage checks passed; object access and RAG retrieval remain open.**
 Scope: Validate Portworx Enterprise CSI storage in an OpenShift AI workload, assess S3 Connection API coverage, and demonstrate a Portworx-backed RAG data path. Test Portworx Object Service if the chosen S3 scenario includes it; extend to an agentic workload for the broader initiative.
 
 Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for each gate. Record the cluster, date, versions, expected result, observed result, and evidence location before changing a status. Keep credentials and full Secret contents out of evidence.
@@ -35,15 +35,15 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 ## 2. Validate the CSI volume path
 
 - [x] Provision a disposable Portworx CSI PVC in a generic pod, write a known fixture with an allowed `fsGroup`, and verify its checksum after pod replacement. See [the CSI smoke evidence](ai-dev05-csi-smoke-2026-12-10.md).
-- [ ] Identify a Portworx CSI StorageClass. In OpenShift AI, create **disposable** cluster storage with that class and attach it to a workbench. Confirm the resulting PVC binds to a Portworx-provisioned volume.
-- [ ] Write a known file on the workbench mount and record its SHA-256 checksum.
-- [ ] Restart the workbench, remount the same PVC, and confirm the file and checksum match.
+- [x] Identify a Portworx CSI StorageClass. In OpenShift AI, create **disposable** cluster storage with that class and attach it to a workbench. Confirm the resulting PVC binds to a Portworx-provisioned volume. A RHOAI `Notebook` used `px-csi-replicated`; see [workbench evidence](ai-dev05-workbench-csi-2026-12-11.md).
+- [x] Write a known file on the workbench mount and record its SHA-256 checksum.
+- [x] Restart the workbench, remount the same PVC, and confirm the file and checksum match.
 - [ ] If the proposed RAG architecture puts a vector database on Portworx, separately test database restart and data persistence on its Portworx PVC.
 
 **Pass signal:** The workbench reads the same bytes after restart, with the PVC still bound; any vector database test retains indexed data.  
 **Evidence:** StorageClass provisioner, PVC and pod status, checksum before/after, restart result, and database result if applicable.  
 **Connection API classification:** A PVC is attached through Kubernetes storage objects; this path does not use an S3 connection.  
-**Current status:** Partial. Generic CSI provisioning and persistence passed; OpenShift AI Workbenches are currently configured as Removed, so the workbench test has not run. A generic pod result alone does not complete the OpenShift AI workload test.
+**Current status:** Pass for the OpenShift AI workbench CSI path. The RHOAI Notebook ran under `restricted-v2`, wrote to a Portworx PVC, and read the same bytes after its pod was replaced. See [workbench evidence](ai-dev05-workbench-csi-2026-12-11.md). Vector database persistence remains conditional on the RAG design.
 
 ## 3. Assess S3 Connection API coverage
 
