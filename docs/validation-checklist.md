@@ -11,7 +11,8 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 - [x] Select a cluster intended for a Portworx installation: ai-dev05. The ai-dev02 inventory in [the research note](portworx-research.md) is background, not a Portworx test result.
 - [x] Record the selected cluster's OpenShift version and patch, infrastructure type, node count and storage, and OpenShift AI version. The available inventory was captured after installation.
 - [x] Create and record a disposable test namespace when installation prerequisites are met: `portworx-validation`.
-- [ ] Confirm the **exact** OpenShift, Portworx Enterprise, and Portworx Operator combination against the [Portworx support matrix](https://docs.portworx.com/portworx-enterprise/support-matrix/operator-openshift-upgrade-path). Record the matrix entry or a written support confirmation. Do not infer compatibility from the presence of an Operator catalog entry.
+- [x] Compare OpenShift 4.22.6, Portworx Enterprise 3.7.2, and Operator 26.5.0 with the [Portworx Kubernetes support matrix](https://docs.portworx.com/portworx-enterprise/support-matrix/supported-kubernetes-versions). The matrix lists OpenShift 4.22, verified up to 4.22.22.
+- [ ] Confirm the exact RHCOS 9.8 kernel and self-managed OpenShift-on-AWS installation path with Portworx. See the [installation reference](ai-dev05-installation-reference.md).
 - [x] Record the trial license, dedicated nodes, AWS gp3 backing storage, and installation owner. Confirm cleanup with the owner before removing shared components.
 - [x] Record the missing pre-install OpenShift AI baseline as a limitation of the coexistence result.
 - [x] Record that this test used the CSI path and did not select an S3 backend or enable Portworx Object Service. Object Service is [Early Access](https://docs.portworx.com/portworx-enterprise/operations/operate-kubernetes/storage-operations/object).
@@ -20,11 +21,11 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 
 **Evidence:** Version inventory, support-matrix reference, baseline component status, storage description, and S3 scope decision.
 
-**Current status:** Environment recorded. ai-dev05 has OpenShift 4.22.6, OpenShift AI 3.5.5, Portworx Enterprise 3.7.2 and Operator 26.5.0, three storage nodes, AWS gp3 backing devices, a trial license, and a test namespace. The [Portworx matrix](https://docs.portworx.com/portworx-enterprise/support-matrix/supported-kubernetes-versions) lists OpenShift 4.22 for this Enterprise/Operator combination. Node-kernel support and a reusable installation/cleanup procedure still need review before publication. No pre-install OpenShift AI baseline was captured; see [the CSI smoke evidence](ai-dev05-csi-smoke-2026-12-10.md).
+**Current status:** Environment recorded in the [installation reference](ai-dev05-installation-reference.md). The published matrix includes the observed OpenShift, Enterprise, and Operator versions. The RHEL 9.8 kernel family covers the observed kernel version, but exact RHCOS support and the self-managed AWS installation procedure need confirmation. No pre-install OpenShift AI baseline was captured; see [the CSI smoke evidence](ai-dev05-csi-smoke-2026-12-10.md).
 
 ## 1. Deploy Portworx and check coexistence
 
-- [ ] Confirm the Portworx Operator and Enterprise installation follows a supported procedure for this exact version combination. Mikhail installed the cluster; exact support-matrix compatibility is still being checked.
+- [ ] Confirm the Portworx Operator and Enterprise installation follows a supported procedure for self-managed OpenShift on AWS. Mikhail installed the cluster; the [live specification](ai-dev05-installation-reference.md) is captured, while the exact IAM policy and original installation sequence still need review.
 - [x] Verify Operator, storage components, and cluster health; record any warnings or failed pods. The StorageCluster reported Running with three Online storage nodes.
 - [x] Verify concurrent OpenShift AI and Portworx health during the workbench test; qualify the result because no pre-install baseline was captured.
 
@@ -83,8 +84,9 @@ Use **Pending**, **Pass**, **Qualified pass**, **Fail**, or **Deferred** for eac
 
 - [x] Classify each path separately: CSI PVC, direct S3 Connection API, optional Portworx Object Service mapping, RAG ingestion job, and agent. Mark each as tested, documented, or untested.
 - [x] Record the tested versions, Portworx Object Service Early Access status, optional credential mapping, and workbench PVC persistence behavior. Platform support and installation details still need partner review before publication.
-- [ ] Produce a reproducible deployment pattern, test commands, architecture diagram, version inventory, pass/fail evidence, limitations, and cleanup instructions. Review Portworx-specific claims with the partner before publication.
+- [x] Draft the [installation reference](ai-dev05-installation-reference.md), test commands, architecture path, version inventory, evidence, and limitations.
+- [ ] Confirm the AWS permissions, supported installation procedure, licensing and cleanup details with Mikhail and Portworx; then review and publish the customer-facing reference.
 
 **Pass signal:** The acceptance criteria have evidence, and readers can tell exactly which data paths the Connection API covers and which require PVCs or workload-specific wiring.  
 **Evidence:** Validation report and reference deployment links.  
-**Current status:** Draft [validation report and reference path](validation-report.md) complete. Partner/platform review and publication remain.
+**Current status:** Draft [validation report](validation-report.md) and [installation reference](ai-dev05-installation-reference.md) complete. The recorded StorageCluster specification has not been independently reapplied; partner/platform review and publication remain.
